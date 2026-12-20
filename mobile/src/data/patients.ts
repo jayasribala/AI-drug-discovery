@@ -1,6 +1,6 @@
 // Made-up demo data with a fixed seed. Replace with the FastAPI endpoints later;
 // the screens only use the types and functions exported here.
-import { checkReading, riskLevel, worst, type Alert, type Risk, type Severity } from './rules';
+import { allAlerts, checkReading, riskLevel, worst, type Reading, type Risk, type Severity } from './rules';
 
 export type Band = '30-40' | '41-50' | '51-60' | 'Above 60';
 export const BANDS: Band[] = ['30-40', '41-50', '51-60', 'Above 60'];
@@ -117,37 +117,31 @@ plant('P039', 9, { symptoms: ['Chest pain'] });
 
 export const findPatient = (id: string) => PATIENTS.find((p) => p.id === id);
 
-export type DayAlert = Alert & { n: number };
-
-export function alertsUpTo(p: Patient, step: number): DayAlert[] {
-  return p.records
-    .slice(0, step)
-    .flatMap((r) => checkReading(r.sugar, r.symptoms).map((a) => ({ ...a, n: r.n })));
-}
-
 export function daySeverity(r: DayRecord): Severity {
   const s = worst(checkReading(r.sugar, r.symptoms));
   return s === 'ok' && !r.doseTaken ? 'warn' : s;
 }
 
 /** Stand-in text for the saved agent summaries. No AI runs in this app. */
-export function summaries(p: Patient, step: number) {
+export function summaries(p: Patient, step: number, logs: Reading[] = []) {
   const seen = p.records.slice(0, step);
   const missed = seen.filter((r) => !r.doseTaken).map((r) => r.n);
-  const reported = Array.from(new Set(seen.flatMap((r) => r.symptoms)));
+  const reported = Array.from(new Set([...seen, ...logs].flatMap((r) => r.symptoms)));
   const change = seen[seen.length - 1].sugar - seen[0].sugar;
-  const alerts = alertsUpTo(p, step);
+  const alerts = allAlerts(seen, logs);
   return {
     adherence: missed.length
       ? `Missed ${missed.length} of ${step} doses (record ${missed.join(', ')}).`
-      : `All ${step} doses taken.`,
+      : step === 1
+        ? 'Dose taken.'
+        : `All ${step} doses taken.`,
     safety: `${reported.length ? `Reported ${reported.join(', ').toLowerCase()}.` : 'No symptoms reported.'} Allergy on file: ${p.allergy}.`,
     efficacy:
       step === 1
         ? `Baseline sugar ${seen[0].sugar} mg/dL.`
         : `Sugar ${change <= 0 ? 'down' : 'up'} ${Math.abs(change)} mg/dL from record 1.`,
     report: alerts.length
-      ? `${alerts.length} rule alert${alerts.length > 1 ? 's' : ''}, latest at record ${alerts[alerts.length - 1].n}: ${alerts[alerts.length - 1].title}. Doctor review needed.`
-      : `No rule alerts in ${step} record${step > 1 ? 's' : ''}.`,
+      ? `${alerts.length} rule alert${alerts.length > 1 ? 's' : ''}, latest ${alerts[0].when.toLowerCase()}: ${alerts[0].title}. Doctor review needed.`
+      : `No rule alerts in ${step} record${step > 1 ? 's' : ''}${logs.length ? ' or today\u2019s log' : ''}.`,
   };
 }

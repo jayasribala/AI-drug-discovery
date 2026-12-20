@@ -20,6 +20,17 @@ export function worst(alerts: Alert[]): Severity {
   return alerts.reduce<Severity>((w, a) => (rank[a.severity] > rank[w] ? a.severity : w), 'ok');
 }
 
+/**
+ * Turns what the patient typed into a number. It never drops an extreme value:
+ * those are the ones most likely to be an emergency.
+ */
+export function parseSugar(text: string): number | null {
+  return text.trim() === '' ? null : Number(text);
+}
+
+/** Outside this range the number may be a typing mistake, so ask the patient to check it. */
+export const isUnusualSugar = (sugar: number) => sugar < 20 || sugar > 600;
+
 /** Checks whatever is present, so a missing sugar reading never hides a dangerous symptom. */
 export function checkReading(sugar: number | null, symptoms: string[]): Alert[] {
   const alerts: Alert[] = [];
@@ -66,4 +77,25 @@ export function riskLevel(input: {
   let level = input.hba1c < lowBelow ? 0 : input.hba1c > highAbove ? 2 : 1;
   if (input.raiseOne) level = Math.min(level + 1, 2);
   return (['Low', 'Medium', 'High'] as const)[level];
+}
+
+/** One reading: either a stored record (numbered) or something the patient logged today. */
+export type Reading = { sugar: number | null; symptoms: string[] };
+
+/** Alerts from today's logs first, then from stored records, newest first. */
+export function allAlerts(records: (Reading & { n: number })[], logs: Reading[]) {
+  const today = [...logs].reverse().flatMap((l) => checkReading(l.sugar, l.symptoms).map((a) => ({ ...a, when: 'Today' })));
+  const stored = [...records]
+    .reverse()
+    .flatMap((r) => checkReading(r.sugar, r.symptoms).map((a) => ({ ...a, when: `Record ${r.n}` })));
+  return [...today, ...stored];
+}
+
+/** True when an alert has arrived that the doctor had not seen when deciding. */
+export function needsReview(
+  decision: { atRecord: number; logsSeen: number },
+  records: (Reading & { n: number })[],
+  logs: Reading[],
+) {
+  return allAlerts(records.slice(decision.atRecord), logs.slice(decision.logsSeen)).length > 0;
 }

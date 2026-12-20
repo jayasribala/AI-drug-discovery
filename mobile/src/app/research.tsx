@@ -1,4 +1,5 @@
-import { alertsUpTo, BANDS, PATIENTS } from '../data/patients';
+import { BANDS, PATIENTS } from '../data/patients';
+import { allAlerts } from '../data/rules';
 import { Body, Card, Fact, Heading, Row, Screen } from '../ui';
 
 // Group totals only: no patient IDs, ages or histories reach this screen.
@@ -11,7 +12,7 @@ export default function Research() {
         const records = group.flatMap((p) => p.records);
         const taken = records.filter((r) => r.doseTaken).length;
         const change = group.reduce((sum, p) => sum + p.records[9].sugar - p.records[0].sugar, 0) / group.length;
-        const alerted = group.filter((p) => alertsUpTo(p, 10).length > 0).length;
+        const alerted = group.filter((p) => allAlerts(p.records, []).length > 0).length;
         return (
           <Card key={band}>
             <Heading>{band === 'Above 60' ? band : `Age ${band}`}</Heading>

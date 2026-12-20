@@ -1,8 +1,8 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { alertsUpTo, daySeverity, findPatient, summaries, type Patient } from '../../data/patients';
-import { checkReading } from '../../data/rules';
+import { daySeverity, findPatient, summaries, type Patient } from '../../data/patients';
+import { allAlerts, checkReading, needsReview } from '../../data/rules';
 import { useStore } from '../../store';
 import { Body, Button, c, Card, Fact, Heading, Pill, Row, Screen, tone } from '../../ui';
 
@@ -21,12 +21,13 @@ export default function PatientScreen() {
 
 function Detail({ patient: p }: { patient: Patient }) {
   const { decisions, logs, decide } = useStore();
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(10); // Open on the latest record, so nothing is hidden.
   const record = p.records[step - 1];
-  const alerts = alertsUpTo(p, step).reverse();
-  const summary = summaries(p, step);
-  const decision = decisions[p.id];
   const logged = logs.filter((l) => l.patientId === p.id);
+  const alerts = allAlerts(p.records.slice(0, step), logged);
+  const summary = summaries(p, step, logged);
+  const decision = decisions[p.id];
+  const review = !!decision && needsReview(decision, p.records, logged);
 
   return (
     <Screen>
@@ -42,6 +43,17 @@ function Detail({ patient: p }: { patient: Patient }) {
         <Body>Drug allergy: {p.allergy}</Body>
         <Body>Side effects to watch: {p.sideEffects.join(', ')}</Body>
       </Card>
+
+      <Heading>Rule alerts</Heading>
+      {alerts.length === 0 && <Body muted>None up to record {step}{logged.length ? ' or in today’s log' : ''}.</Body>}
+      {alerts.map((a, i) => (
+        <Card key={i}>
+          <Pill severity={a.severity} />
+          <Body>
+            {a.when}: {a.title}. {a.action}
+          </Body>
+        </Card>
+      ))}
 
       <Card>
         <Text style={s.name}>Record {step} of 10</Text>
@@ -96,17 +108,6 @@ function Detail({ patient: p }: { patient: Patient }) {
         </Row>
       </Card>
 
-      <Heading>Rule alerts</Heading>
-      {alerts.length === 0 && <Body muted>None up to record {step}.</Body>}
-      {alerts.map((a, i) => (
-        <Card key={i}>
-          <Pill severity={a.severity} />
-          <Body>
-            Record {a.n}: {a.title}. {a.action}
-          </Body>
-        </Card>
-      ))}
-
       {logged.length > 0 && (
         <>
           <Heading>Logged by the patient today</Heading>
@@ -156,12 +157,14 @@ function Detail({ patient: p }: { patient: Patient }) {
             title={title}
             kind="plain"
             selected={decision?.kind === kind}
-            onPress={() => decide(p.id, { kind, atRecord: step })}
+            onPress={() => decide(p.id, { kind, atRecord: step, logsSeen: logged.length })}
           />
         ))}
       </Row>
       <Body muted>
-        {decision ? `${decision.kind} at record ${decision.atRecord}.` : 'No decision recorded yet.'}
+        {decision
+          ? `${decision.kind} at record ${decision.atRecord}.${review ? ' New alerts since then: review again.' : ''}`
+          : 'No decision recorded yet.'}
       </Body>
     </Screen>
   );

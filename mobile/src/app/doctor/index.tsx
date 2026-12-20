@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { alertsUpTo, BANDS, PATIENTS, type Band } from '../../data/patients';
-import { checkReading, worst } from '../../data/rules';
+import { BANDS, PATIENTS, type Band } from '../../data/patients';
+import { allAlerts, needsReview, worst } from '../../data/rules';
 import { useStore } from '../../store';
 import { Body, Button, c, Pill, Row, Screen } from '../../ui';
 
@@ -15,8 +15,11 @@ export default function Patients() {
   const rows = PATIENTS.filter((p) => band === 'All' || p.band === band)
     .map((p) => {
       const logged = logs.filter((l) => l.patientId === p.id);
-      const alerts = [...alertsUpTo(p, 10), ...logged.flatMap((l) => checkReading(l.sugar, l.symptoms))];
-      return { p, alerts, severity: worst(alerts), newLogs: logged.length };
+      const alerts = allAlerts(p.records, logged);
+      const missed = [...p.records, ...logged].filter((r) => r.doseTaken === false).length;
+      const decision = decisions[p.id];
+      const review = !!decision && needsReview(decision, p.records, logged);
+      return { p, alerts, severity: worst(alerts), newLogs: logged.length, missed, decision, review };
     })
     .sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || a.p.id.localeCompare(b.p.id));
 
@@ -28,7 +31,7 @@ export default function Patients() {
         ))}
       </Row>
       <Body muted>{rows.length} patients, most serious first.</Body>
-      {rows.map(({ p, alerts, severity, newLogs }) => (
+      {rows.map(({ p, alerts, severity, newLogs, missed, decision, review }) => (
         <Pressable
           key={p.id}
           accessibilityRole="button"
@@ -42,7 +45,8 @@ export default function Patients() {
             <Text style={s.detail}>
               {p.group}. {p.risk} risk.
               {newLogs ? ' New log today.' : ''}
-              {decisions[p.id] ? ` ${decisions[p.id].kind}.` : ''}
+              {missed ? ` Missed ${missed} dose${missed > 1 ? 's' : ''}.` : ''}
+              {decision ? ` ${decision.kind}${review ? ', review again' : ''}.` : ''}
             </Text>
           </View>
           <Pill severity={severity} label={alerts.length ? undefined : 'No alerts'} />

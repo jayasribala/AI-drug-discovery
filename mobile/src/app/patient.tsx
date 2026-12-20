@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Linking, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { findPatient } from '../data/patients';
-import { checkReading, EMERGENCY_SYMPTOMS, worst, type Alert } from '../data/rules';
+import { checkReading, EMERGENCY_SYMPTOMS, isUnusualSugar, parseSugar, worst, type Alert } from '../data/rules';
 import { useStore } from '../store';
 import { Body, Button, c, Card, Heading, Row, Screen } from '../ui';
 
@@ -20,24 +20,21 @@ export default function TodayLog() {
     setSymptoms((all) => (all.includes(name) ? all.filter((s) => s !== name) : [...all, name]));
 
   function save() {
-    const value = sugar.trim() === '' ? null : Number(sugar);
-    const validSugar = value !== null && value >= 20 && value <= 600 ? value : null;
-    // Danger is checked first, even if the rest of the form is incomplete or wrong.
-    const found = checkReading(validSugar, symptoms);
+    const value = parseSugar(sugar);
+    // Danger is checked first, even if the rest of the form is incomplete.
+    const found = checkReading(value, symptoms);
     setAlerts(found);
     // Anything that raises an alert reaches the doctor, even from an incomplete form.
-    if (found.length === 0) {
-      if (value !== null && validSugar === null) {
-        setMessage('Enter sugar as a number from 20 to 600.');
-        return;
-      }
-      if (dose === null) {
-        setMessage('Choose whether you took today’s dose, then save again.');
-        return;
-      }
+    if (found.length === 0 && dose === null) {
+      setMessage('Choose whether you took today’s dose, then save again.');
+      return;
     }
-    addLog({ patientId: me.id, doseTaken: dose, sugar: validSugar, symptoms });
-    setMessage('Log saved. Your doctor can see it.');
+    addLog({ patientId: me.id, doseTaken: dose, sugar: value, symptoms });
+    setMessage(
+      value !== null && isUnusualSugar(value)
+        ? `Log saved. ${value} is an unusual reading: check your meter again, but do not delay getting help.`
+        : 'Log saved. Your doctor can see it.',
+    );
     setDose(null);
     setSugar('');
     setSymptoms([]);

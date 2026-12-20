@@ -1,7 +1,7 @@
 // In-memory only: everything here resets when the app restarts.
 import { createContext, useContext, useState, type ReactNode } from 'react';
 
-export type Decision = { kind: 'Approved' | 'Adjusted' | 'Escalated'; atRecord: number };
+export type Decision = { kind: 'Approved' | 'Adjusted' | 'Escalated'; atRecord: number; logsSeen: number };
 export type Log = { patientId: string; doseTaken: boolean | null;sugar: number | null; symptoms: string[] };
 
 type Store = {
