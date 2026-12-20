@@ -1,0 +1,15 @@
+{
+  "name": "TrialWatch",
+  "short_name": "TrialWatch",
+  "description": "Demo app for monitoring patients in a diabetes drug trial. Made-up data.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4F8F7",
+  "theme_color": "#0E5C47",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
