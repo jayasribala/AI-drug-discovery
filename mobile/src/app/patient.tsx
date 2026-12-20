@@ -40,7 +40,10 @@ export default function TodayLog() {
     setSymptoms([]);
   }
 
-  const emergency = worst(alerts) === 'emergency';
+  const severity = worst(alerts);
+  const emergency = severity === 'emergency';
+  // Anything that needs a call right away takes over the whole screen.
+  const fullScreen = emergency || severity === 'urgent';
 
   return (
     <Screen>
@@ -76,7 +79,7 @@ export default function TodayLog() {
       <Button title="Save log" onPress={save} />
       {message !== '' && <Body>{message}</Body>}
 
-      {!emergency &&
+      {!fullScreen &&
         alerts.map((a) => (
           <Card key={a.title}>
             <Text style={s.warnTitle}>{a.title}</Text>
@@ -84,7 +87,7 @@ export default function TodayLog() {
           </Card>
         ))}
 
-      <Modal visible={emergency} animationType="fade" onRequestClose={() => setAlerts([])}>
+      <Modal visible={fullScreen}animationType="fade" onRequestClose={() => setAlerts([])}>
         <ScrollView style={s.alarm} contentContainerStyle={s.alarmContent}>
           <Text accessibilityRole="alert" style={s.alarmTitle}>
             Get help now
@@ -95,7 +98,12 @@ export default function TodayLog() {
               <Text style={s.alarmAction}>{a.action}</Text>
             </View>
           ))}
-          <Button title="Call 108" kind="danger" onPress={() => Linking.openURL('tel:108')} />
+          {emergency && (
+            <>
+              <Button title="Call 108" kind="danger" onPress={() => Linking.openURL('tel:108').catch(() => {})} />
+              <Text style={s.alarmText}>If this device cannot make calls, dial 108 from any phone.</Text>
+            </>
+          )}
           <Button title="Close this message" kind="plain" onPress={() => setAlerts([])} />
         </ScrollView>
       </Modal>

@@ -91,6 +91,16 @@ export function allAlerts(records: (Reading & { n: number })[], logs: Reading[])
   return [...today, ...stored];
 }
 
+/** The most serious alert; among equals, the first (that is, the newest). */
+export function mostSerious<T extends Alert>(alerts: T[]): T | undefined {
+  return [...alerts].sort((a, b) => rank[b.severity] - rank[a.severity])[0];
+}
+
+/** Today counts once however often it is saved: the latest answer about the dose wins. */
+export function missedToday(logs: { doseTaken: boolean | null }[]) {
+  return [...logs].reverse().find((l) => l.doseTaken !== null)?.doseTaken === false;
+}
+
 /** True when an alert has arrived that the doctor had not seen when deciding. */
 export function needsReview(
   decision: { atRecord: number; logsSeen: number },

@@ -1,6 +1,6 @@
 // Made-up demo data with a fixed seed. Replace with the FastAPI endpoints later;
 // the screens only use the types and functions exported here.
-import { allAlerts, checkReading, riskLevel, worst, type Reading, type Risk, type Severity } from './rules';
+import { allAlerts, checkReading, missedToday, mostSerious, riskLevel,worst, type Reading, type Risk, type Severity } from './rules';
 
 export type Band = '30-40' | '41-50' | '51-60' | 'Above 60';
 export const BANDS: Band[] = ['30-40', '41-50', '51-60', 'Above 60'];
@@ -123,25 +123,25 @@ export function daySeverity(r: DayRecord): Severity {
 }
 
 /** Stand-in text for the saved agent summaries. No AI runs in this app. */
-export function summaries(p: Patient, step: number, logs: Reading[] = []) {
+// No efficacy summary here: the plan restricts results to the safety board.
+export function summaries(p: Patient, step: number, logs: (Reading & { doseTaken: boolean | null })[] = []) {
   const seen = p.records.slice(0, step);
   const missed = seen.filter((r) => !r.doseTaken).map((r) => r.n);
   const reported = Array.from(new Set([...seen, ...logs].flatMap((r) => r.symptoms)));
-  const change = seen[seen.length - 1].sugar - seen[0].sugar;
   const alerts = allAlerts(seen, logs);
+  const worstAlert = mostSerious(alerts);
+  const past = missed.length
+    ? `Missed ${missed.length} of ${step} doses (record ${missed.join(', ')}).`
+    : step === 1
+      ? 'Dose taken.'
+      : `All ${step} doses taken.`;
   return {
-    adherence: missed.length
-      ? `Missed ${missed.length} of ${step} doses (record ${missed.join(', ')}).`
-      : step === 1
-        ? 'Dose taken.'
-        : `All ${step} doses taken.`,
+    adherence: missedToday(logs)
+      ? `${missed.length ? past : `No doses missed in ${step} record${step > 1 ? 's' : ''}.`} Today’s dose not taken.`
+      : past,
     safety: `${reported.length ? `Reported ${reported.join(', ').toLowerCase()}.` : 'No symptoms reported.'} Allergy on file: ${p.allergy}.`,
-    efficacy:
-      step === 1
-        ? `Baseline sugar ${seen[0].sugar} mg/dL.`
-        : `Sugar ${change <= 0 ? 'down' : 'up'} ${Math.abs(change)} mg/dL from record 1.`,
-    report: alerts.length
-      ? `${alerts.length} rule alert${alerts.length > 1 ? 's' : ''}, latest ${alerts[0].when.toLowerCase()}: ${alerts[0].title}. Doctor review needed.`
+    report: worstAlert
+      ? `${alerts.length} rule alert${alerts.length > 1 ? 's' : ''}, most serious ${worstAlert.when.toLowerCase()}: ${worstAlert.title}. Doctor review needed.`
       : `No rule alerts in ${step} record${step > 1 ? 's' : ''}${logs.length ? ' or today\u2019s log' : ''}.`,
   };
 }

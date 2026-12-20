@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BANDS, PATIENTS, type Band } from '../../data/patients';
-import { allAlerts, needsReview, worst } from '../../data/rules';
+import { allAlerts, missedToday, needsReview, worst } from '../../data/rules';
 import { useStore } from '../../store';
 import { Body, Button, c, Pill, Row, Screen } from '../../ui';
 
@@ -16,7 +16,7 @@ export default function Patients() {
     .map((p) => {
       const logged = logs.filter((l) => l.patientId === p.id);
       const alerts = allAlerts(p.records, logged);
-      const missed = [...p.records, ...logged].filter((r) => r.doseTaken === false).length;
+      const missed = p.records.filter((r) => !r.doseTaken).length + (missedToday(logged) ? 1 : 0);
       const decision = decisions[p.id];
       const review = !!decision && needsReview(decision, p.records, logged);
       return { p, alerts, severity: worst(alerts), newLogs: logged.length, missed, decision, review };

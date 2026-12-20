@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { allAlerts, checkReading, needsReview, parseSugar, riskLevel, worst } from '../src/data/rules.ts';
+import { allAlerts, checkReading, missedToday, mostSerious, needsReview,parseSugar, riskLevel, worst } from '../src/data/rules.ts';
 
 const level = (sugar: number | null, symptoms: string[] = []) => worst(checkReading(sugar, symptoms));
 
@@ -43,6 +43,21 @@ const records = [
 test('today\u2019s log appears with stored alerts, first', () => {
   const alerts = allAlerts(records, [{ sugar: null, symptoms: ['Chest pain'] }]);
   assert.deepEqual(alerts.map((a) => a.when), ['Today', 'Record 2']);
+});
+
+test('the most serious alert wins over a newer, milder one', () => {
+  const logs = [
+    { sugar: null, symptoms: ['Chest pain'] },
+    { sugar: 65, symptoms: [] },
+  ];
+  assert.equal(mostSerious(allAlerts([], logs))?.title, 'Chest pain');
+});
+
+test('today’s missed dose counts once, and the latest answer wins', () => {
+  assert.equal(missedToday([{ doseTaken: false }, { doseTaken: false }]), true);
+  assert.equal(missedToday([{ doseTaken: false }, { doseTaken: true }]), false);
+  assert.equal(missedToday([{ doseTaken: false }, { doseTaken: null }]), true);
+  assert.equal(missedToday([]), false);
 });
 
 test('a decision needs review after an unseen alert', () => {

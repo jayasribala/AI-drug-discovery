@@ -132,7 +132,6 @@ function Detail({ patient: p }: { patient: Patient }) {
           [
             ['Adherence', summary.adherence],
             ['Safety', summary.safety],
-            ['Efficacy', summary.efficacy],
             ['Report', summary.report],
           ] as const
         ).map(([name, text]) => (
